@@ -310,7 +310,7 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
         if not shards:
             return None, [f"the NemoChonk-Nano-95B-A7B .strata file is not in {model_dir}"]
         native = shards[0]
-        if native.suffix.lower() == ".gguf":
+        if native.suffix.lower() == ".gguf" and nemochonk_family.gguf_engine() is None:
             return None, [nemochonk_family.GGUF_UNSUPPORTED_WORDS]
         tag = (pack_name or (nemochonk_family.TAG + model)).lower()
         tokenizer = (nemochonk_family.tokenizer_dir_of(native) or nemochonk_family.tokenizer_dir_of(Path(data_dir) / "models" / nemochonk_family.FAMILY / "x")      # beside the pack, else Strata's own copy (setup fetches it there for a pack in the person's folder)
@@ -328,7 +328,13 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
         pl = nemochonk_fit.launch_plan(build, gpus, float(ram_gb or 64.0), backend="metal" if mac else "cuda", ctx=context, kv=kv if kv in nemochonk_family.KV_FORMATS else nemochonk_family.DEFAULT_KV, vision=vis is not None,
                                        dmtp5=("on" if word in ("on", "mtp") else "off" if (word == "off" or not mac) else None), dmtp5_path=dm, vision_path=vis)
         serve_tok = nemochonk_family.serve_tokenizer_dir(tokenizer, data_dir=data_dir) if (native.suffix.lower() == ".strata" and tokenizer.name == nemochonk_family.TOKENIZER_DIR) else tokenizer
-        cfg = {"exe": f"component:{nemochonk_family.COMPONENT}", "args": ["--model", str(native), *pl["args"]], "cwd": str(src), "tokenizer": str(serve_tok),
+        exe = f"component:{nemochonk_family.COMPONENT}"
+        if native.suffix.lower() == ".gguf":                  # the source-built engine, with its own plan and flags
+            exe = str(nemochonk_family.gguf_engine())
+            built = nemochonk_family.build_run_config(native, exe, gpus, float(ram_gb or 64.0), ctx=context, mtp=word != "off")
+            pl = {**pl, "args": built["args"][2:], "dmtp5": False}
+            dm = vis = None                                   # its projector and MTP companions are in the args
+        cfg = {"exe": exe, "args": ["--model", str(native), *pl["args"]], "cwd": str(src), "tokenizer": str(serve_tok),
                "model_name": model_name, "arch": nemochonk_family.ARCH, "log": str(log), "lib_dirs": [], "port": 8080, "drafting": "off", "family": nemochonk_family.FAMILY}
         if mac:
             vis = None

@@ -249,6 +249,7 @@ class AdoptAndModelFiles(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertNotIn("--mtp", cfg["args"])                                      # nothing asked for: no drafter flag
 
+    @mock.patch("strata_control.nemochonk_family.gguf_engine", lambda: None)   # only the shipped engine
     def test_adopt_refuses_nemochonk_gguf_early(self):
         gguf = self.dir / "NemoChonk-Nano-95B-A7B-IQ2_XXS.gguf"
         gguf.write_bytes(b"GGUF")

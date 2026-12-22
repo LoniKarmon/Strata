@@ -126,6 +126,7 @@ class Install(unittest.TestCase):
                 mock.patch("builtins.input", side_effect=AssertionError("input() must not be called with --yes")):
             return strata_setup.install_nemochonk(a, F.FAMILY, gpu, False, [], cuda, multi if multi is not None else [], 8080, ram, None)
 
+    @mock.patch("strata_control.nemochonk_family.gguf_engine", lambda: None)   # only the shipped engine
     def test_a_community_gguf_is_refused_early(self):
         nv = {"index": 0, "name": "RTX 3090", "vram_gb": 24.0, "arch": "86"}
         with tempfile.TemporaryDirectory(prefix="strata-nemo-inst-") as td:

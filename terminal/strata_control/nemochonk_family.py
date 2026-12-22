@@ -724,6 +724,17 @@ GGUF_UNSUPPORTED_WORDS = (
     "(install from the Models tab, or `strata launch --family nemochonk --model Compact` / `Ultra`)."
 )
 SAFETENSORS_SIZE = "BF16-MXFP4"
+
+
+def gguf_engine() -> Path | None:
+    """A NemoChonk engine that reads community GGUFs (engine/src/nemochonk, CMake target strata-nemochonk, built from source): the file STRATA_NEMOCHONK_GGUF_ENGINE names, else
+    <repo>/build-nemochonk/strata-nemochonk. None: only the shipped packs-only engine is here."""
+    import os
+    named = os.environ.get("STRATA_NEMOCHONK_GGUF_ENGINE")
+    root = Path(__file__).resolve().parents[2]
+    exe = "strata-nemochonk" + (".exe" if os.name == "nt" else "")
+    p = Path(named) if named else root / "build-nemochonk" / exe
+    return p if p.is_file() else None
 #: names setup, the launcher and the model lists know for such files (never offered for download; the quant word of a GGUF file name, GGUF when it has none we know)
 COMMUNITY_SIZES = (
     SAFETENSORS_SIZE, "Q4_K_M", "MXFP4_MOE", "UD-Q4_K_XL", "Q3_K_M", "Q8_0",

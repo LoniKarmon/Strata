@@ -16660,7 +16660,7 @@ def install_nemochonk(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopt
         elif p.is_dir():
             cand = nemochonk_family.local_model_in(p, build=a.model)
             local = cand
-        if local is not None and local.suffix.lower() == ".gguf":
+        if local is not None and local.suffix.lower() == ".gguf" and nemochonk_family.gguf_engine() is None:
             fail(nemochonk_family.GGUF_UNSUPPORTED_WORDS, "install Compact or Ultra (.strata) instead")
         if local is not None and local.suffix.lower() == ".strata":
             own_strata_check(local)
@@ -16757,7 +16757,10 @@ def install_nemochonk(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopt
     if own_pack:                                       # the person's own pack: its tokenizer/ beside it, else fetched (pinned size and SHA-256) into Strata's own folder (live 0.2.35: the engine stopped, tokenizer missing)
         tokdir = nemochonk_family.tokenizer_dir_of(local) or nemochonk_tokenizer_files(a, store, False)
     else:
-        tokdir = nemochonk_tokenizer_files(a, folder, own) if (pack and local is None) or (local is not None and local.suffix.lower() == ".strata") else None
+        if local is not None and local.suffix.lower() == ".gguf":   # a community GGUF: the pinned tokenizer of the packs (the same model), in Strata's own folder
+            tokdir = nemochonk_family.tokenizer_dir_of(local) or nemochonk_tokenizer_files(a, nemochonk_store(a), False)
+        else:
+            tokdir = nemochonk_tokenizer_files(a, folder, own) if (pack and local is None) or (local is not None and local.suffix.lower() == ".strata") else None
     pack_tok = data / "packs" / tag.lower() / "tokenizer"
     if tokdir is not None:
         ok(f"tokenizer: {tokdir}")
@@ -16783,7 +16786,8 @@ def install_nemochonk(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopt
             plan["args"] = nemochonk_fit.metal_args(ctx)
     args = ["--model", str(path), *plan["args"]]
     serve_tok = nemochonk_family.serve_tokenizer_dir(pack_tok, data_dir=home()) if (pack and pack_tok.name == nemochonk_family.TOKENIZER_DIR) else pack_tok      # a pack: serve converts into its own writable folder (falls back to data_dir if model folder is :ro, #10337)
-    cfg = {"exe": engine_exe(eng), "args": args, "cwd": str(ROOT), "tokenizer": str(serve_tok), "model_name": nemochonk_family.model_key(model) if pack else nemochonk_family.TAG + model.lower(), "arch": fam["arch"],
+    exe = str(nemochonk_family.gguf_engine()) if str(path).lower().endswith(".gguf") else engine_exe(eng)     # a community GGUF: the engine built from source, the shipped one reads packs only
+    cfg = {"exe": exe, "args": args, "cwd": str(ROOT), "tokenizer": str(serve_tok), "model_name": nemochonk_family.model_key(model) if pack else nemochonk_family.TAG + model.lower(), "arch": fam["arch"],
            "log": str(home() / f"strata-{tag.lower()}.log"), "lib_dirs": lib_dirs, "port": port, "drafting": "off", "family": family}
     if backend != "cuda":
         cfg["backend"] = backend

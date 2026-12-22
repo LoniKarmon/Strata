@@ -1325,9 +1325,15 @@ def plan_import(raw_path: str) -> dict:
     candidate = q36_candidate or inkling_candidate or (_candidate_selection(shards) if not (metadata and metadata["architecture"] in ("qwen35moe", *INKLING_ARCHS)) else None)
     if metadata is not None and metadata["architecture"] == "nemochonk":
         # #10327: the shipped ncx engine reads Strata's .strata packs only, never community .gguf files.
-        candidate = None
-        issues.append("nemochonk_gguf_unsupported")
-        messages.append(nemochonk_family.GGUF_UNSUPPORTED_WORDS)
+        if nemochonk_family.gguf_engine() is None:
+            candidate = None
+            issues.append("nemochonk_gguf_unsupported")
+            messages.append(nemochonk_family.GGUF_UNSUPPORTED_WORDS)
+        else:                                             # the source-built engine reads it as it is, from the terminal
+            candidate = {"family": "nemochonk", "model": nemochonk_family.community_size(shards[0]) or "GGUF", "basis": "nemochonk_gguf", "launch_only": True,
+                         "expected_expert_types": sorted(observed_experts)}
+            if not issues:
+                messages.append(f'NemoChonk GGUF runs from the terminal: strata launch --family nemochonk --model-path "{shards[0]}"')
     if metadata is not None and metadata["architecture"] == "hy_v4_flash":
         candidate = None
         if observed_experts and observed_experts <= {"Q4_K", "Q6_K", "Q8_0", "BF16"} and "Q4_K" in observed_experts:

@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +47,9 @@ class Import(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.dir = Path(self.temp.name)
+        engine = mock.patch.object(F, "gguf_engine", return_value=None)     # only the shipped engine
+        self.engine = engine.start()
+        self.addCleanup(engine.stop)
 
     def write(self, name: str, data: bytes) -> Path:
         p = self.dir / name
@@ -80,6 +84,13 @@ class Import(unittest.TestCase):
         plan = models.plan_import(str(self.dir))
         self.assertIsNone(plan["candidate_selection"])
         self.assertEqual(plan["issues"], ["nemochonk_gguf_unsupported"])
+
+    def test_a_source_built_engine_takes_the_gguf(self):
+        self.engine.return_value = Path("/x/strata-nemochonk")
+        p = self.write("NemoChonk-Q4_K_M.gguf", make_gguf(tokens=262_144, merges=NEMOCHONK_MERGES))
+        plan = models.plan_import(str(p))
+        self.assertEqual(plan["issues"], [])
+        self.assertEqual(plan["candidate_selection"]["basis"], "nemochonk_gguf")
 
     def test_other_architectures_are_still_refused(self):
         p = self.write("x-Q4_K_M.gguf", make_gguf(architecture="llama"))
